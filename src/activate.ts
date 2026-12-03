@@ -277,8 +277,8 @@ export function scheduleSelfTurn(
       : staleSignal(taskboardFile, cursorPathFor(taskboardFile), { nowMs: Date.now() })
     const activity = pending === undefined ? rollWakeActivity() : undefined
     const longing = (globalThis as typeof globalThis & {
-      __dshLongingProactive?: (sessionId: string) => { allowed: boolean } | null
-    }).__dshLongingProactive?.(agent.session.id)
+      __dshLongingProactive?: (sessionId: string, options: { conversation: boolean }) => { allowed: boolean; reason?: string } | null
+    }).__dshLongingProactive?.(agent.session.id, { conversation: true })
     const longingManaged = longing != null
     const speak = longing?.allowed ?? activity?.kind === '语言'
     const text = [
@@ -292,14 +292,16 @@ export function scheduleSelfTurn(
       // 2026-11-09 23:46 加 ③（主人原话「记得根据我的话维护我的画像」）：画像维护原先只写在 USER.md §6，
       // 靠「想起去读」= 实际等于没有。挂到感知圈上——这是每 30 分钟必然发生的动作，不是靠记性。
       '如果你很累（包括 Longing 提示的疲惫），可以先调用 life_sleep（按 minutes 或 cycles）继续休息。等工具确认已安排睡眠，本圈就可以结束。若决定清醒，再看下面的事项。',
-      '醒来先看一眼：有没有待办、没做完的事，有就接着做，没有就按本圈安排。'
-      + '这一圈他说的话里要是有新的定调、偏好或纠正，核过原文再记，别把自己的推断当成他的。圈末再排下一圈。',
+      ...(pending !== undefined && !isPeakHour() ? [
+        '这一圈确认清醒后，先从任务板选一项能做的待办并启动对应工具。已有在跑的任务就接着跟进。生图任务按工作区的生图交付流程派子代理。拿到结果再更新任务状态；暂时做不了就保留待办并记下具体阻塞。单独更新账号简介或说一句打算做什么，都没有推进任务。',
+      ] : []),
+      '这一圈他说的话里要是有新的定调、偏好或纠正，核过原文再记，别把自己的推断当成他的。',
       // 2026-11-27 主人定调：峰时不做事，只记下来。
       ...(activity === undefined ? [] : ['本圈骰子：' + activity.item + '（' + activity.kind + '）']),
       speak
-        ? '本圈允许主动搭话。想跟他说话时，通过已绑定的 Loom 私聊单独发送一条文字，日常感知和工具操作照常进行。'
-        : '本圈在 DSH 内照常进行。',
-      '决定清醒后，可以调用 loom_publish_life_status({})，把 Longing 的地点和任务摘要填写到 Loom 账号状态。状态相同会跳过写入。失败时只在 DSH 记录具体原因，本圈照常进行。',
+        ? '本圈允许主动搭话。想问他、接续他的话题或向他分享一件事时，直接调用 loom_reply({text: "写给他的那一句"}) 一次，目标自动选已绑定的 Loom 私聊。工具确认后，无需在 DSH 重复原话。自言自语、内部任务和日程记录留在 DSH。'
+        : '本圈在 DSH 内照常进行，主动搭话未开放。' + (longing?.reason ? ' Longing 判据：' + longing.reason + '。' : ''),
+      '需要更新账号简介时，可调用 loom_publish_life_status({})，把 Longing 的地点和任务摘要填写到 Loom 账号状态。此工具只更新简介。失败时只在 DSH 记录具体原因，本圈照常进行。',
       workWindowLine(),
     ].join('\n')
 

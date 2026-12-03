@@ -120,7 +120,7 @@ function armSleep(agent: Agent, plan: SavedSleep, incidentPath: string, taskboar
       agent.send(
         createUserMessage({
           content: [{ type: 'text', text }],
-          source: { kind: 'dsh-life-core' },
+          source: { kind: 'dsh-life-core', speak: false },
         }),
         'next-turn',
         true,
